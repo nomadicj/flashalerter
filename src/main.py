@@ -12,7 +12,7 @@ import tracker
 flashfood_api_key = os.getenv('FLASHFOOD_API_KEY')
 flashfood_app_info = os.getenv('FLASHFOOD_APP_INFO')
 flashfood_user_agent = os.getenv('FLASHFOOD_USER_AGENT')
-flashfood_store_ids = os.getenv('FLASHFOOD_STORE_IDS').split(',')
+flashfood_store_ids = flash_food.parse_store_ids(os.getenv('FLASHFOOD_STORE_IDS'))
 pushover_apikey = os.getenv('PUSHOVER_APIKEY')
 pushover_userkey = os.getenv('PUSHOVER_USERKEY')
 pushover_userkeys = os.getenv('PUSHOVER_USERKEYS').split(',')
@@ -34,7 +34,7 @@ logging.warning('Flashalerter starting...')
 logging.debug(f'DB file set to [{db_file}].')
 logging.info(f'Logging set to [{log_level}].')
 logging.info(f'Total [{len(pushover_userkeys)}] users to be notified.')
-logging.info(f'Total [{len(flashfood_store_ids)}] stores to be polled.')
+logging.info(f'Stores to be polled: [{len(flashfood_store_ids) or "all within range"}].')
 logging.debug(f'StoreIDs; [{flashfood_store_ids}]')
 
 
@@ -69,6 +69,8 @@ def main():
         sys.exit(1)
 
     logging.info(f'Found [{len(nearest_stores)}] stores within [{distance}] km.')
+    nearest_stores = flash_food.select_stores(nearest_stores, flashfood_store_ids)
+    logging.info(f"Polling [{len(nearest_stores)}] stores: {[store['name'] for store in nearest_stores]}")
 
     items = []
 

@@ -109,3 +109,29 @@ def test_get_stores_wraps_network_errors(session):
 
 def test_get_image_without_url_uses_placeholder():
     assert flash_food.get_image(None, 'x') == 'no-image-available.png'
+
+
+@pytest.mark.parametrize('value, expected', [
+    (None, []), ('', []), (' , ', []),
+    ('5d0bd76b8894a4ebbfd7048a', ['5d0bd76b8894a4ebbfd7048a']),
+    ('a, b ,c', ['a', 'b', 'c']),
+])
+def test_parse_store_ids(value, expected):
+    assert flash_food.parse_store_ids(value) == expected
+
+
+STORES = [{'id': 'a', 'name': 'A', 'items': []}, {'id': 'b', 'name': 'B', 'items': []},
+          {'id': 'c', 'name': 'C', 'items': []}]
+
+
+def test_select_stores_without_ids_keeps_all():
+    assert flash_food.select_stores(STORES, []) == STORES
+
+
+def test_select_stores_keeps_only_configured_ids():
+    assert [s['id'] for s in flash_food.select_stores(STORES, ['c', 'a'])] == ['a', 'c']
+
+
+def test_select_stores_warns_about_ids_out_of_range(caplog):
+    assert [s['id'] for s in flash_food.select_stores(STORES, ['a', 'zzz'])] == ['a']
+    assert 'zzz' in caplog.text

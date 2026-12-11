@@ -25,7 +25,7 @@ Set these in `.env` (see `.env.example`):
 |---|---|---|
 | `FLASHFOOD_API_KEY` | yes | FlashFood shopper API key |
 | `FLASHFOOD_APP_INFO`, `FLASHFOOD_USER_AGENT` | no | Override the app version the client identifies as |
-| `FLASHFOOD_STORE_IDS` | yes (currently unused) | Comma-separated store ids |
+| `FLASHFOOD_STORE_IDS` | no | Comma-separated store ids to alert on. Unset: every store within range of the location in `main.py`. Ids not found within range are logged as warnings. |
 | `PUSHOVER_APIKEY`, `PUSHOVER_USERKEYS` | yes | Pushover application token and comma-separated user keys |
 | `DB_FILE` | yes | SQLite file used to remember items already alerted on |
 | `LOG_LEVEL` | no | `info` (default), `debug`, ... |
