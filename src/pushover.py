@@ -1,6 +1,11 @@
 import logging
+import mimetypes
 import requests
-import shutil
+
+PUSHOVER_URL = 'https://api.pushover.net/1/messages.json'
+
+# (connect, read) timeout in seconds
+TIMEOUT = (5, 30)
 
 
 def _redact(secret):
@@ -11,60 +16,12 @@ def _redact(secret):
 
 
 def notify(pushover_apikey, pushover_userkeys, title, message, itemImageFileName):
-    ''' notify user '''
-    for pushover_userkey in pushover_userkeys:
+    ''' notify every user; returns True if all notifications were accepted '''
+    results = [
         push_notification(pushover_apikey, pushover_userkey, title, message, itemImageFileName)
-
-
-def push_notifications(
-        pushover_apikey,
-        pushover_userkeys,
-        title,
-        message,
-        itemImageURL,
-        itemId
-        ):
-
-    # push notification to pushover api
-    logging.debug(
-        f'Pushover ApiKey [{_redact(pushover_apikey)}] with UserKeys '
-        f'[{", ".join(_redact(k) for k in pushover_userkeys)}].')
-
-    itemImageFileName = f'{itemId}.jpg'
-    itemImageRequestResponse = requests.get(itemImageURL, stream=True)
-
-    if itemImageRequestResponse.status_code == 200:
-        with open(itemImageFileName, 'wb') as f:
-            shutil.copyfileobj(itemImageRequestResponse.raw, f)
-        print('Image successfully Downloaded: ', itemImageFileName)
-    else:
-        print('Image Couldn\'t be retrieved')
-
-    for pushover_userkey in pushover_userkeys:
-        pushover_response = requests.post(
-            "https://api.pushover.net/1/messages.json",
-            data={
-                "token": pushover_apikey,
-                "user": pushover_userkey,
-                "title": title,
-                "message": message
-            },
-            files={
-                "attachment": (
-                    "image.jpg",
-                    open(itemImageFileName, "rb"),
-                    "image/jpeg"
-                )
-            }
-        )
-        logging.debug(f'PushOver response {pushover_response.text}')
-
-    if pushover_response.status_code == 200:
-        return True
-    else:
-        logging.error(f'PushOver response abnormal: status_code = {pushover_response.status_code}.')
-        logging.debug(f'PushOver full response: [{pushover_response.raw}]')
-        return False
+        for pushover_userkey in pushover_userkeys
+    ]
+    return all(results)
 
 
 def push_notification(
@@ -74,30 +31,31 @@ def push_notification(
         message,
         itemImageFileName
         ):
-    # push notification to pushover api
+    ''' push one notification to the Pushover api; returns True if it was accepted '''
     logging.debug(f'Pushover ApiKey [{_redact(pushover_apikey)}] with UserKey [{_redact(pushover_userkey)}].')
 
-    pushover_response = requests.post(
-        "https://api.pushover.net/1/messages.json",
-        data={
-            "token": pushover_apikey,
-            "user": pushover_userkey,
-            "title": title,
-            "message": message
-        },
-        files={
-            "attachment": (
-                "image.jpg",
-                open(itemImageFileName, "rb"),
-                "image/jpeg"
+    content_type = mimetypes.guess_type(itemImageFileName)[0] or 'application/octet-stream'
+    try:
+        with open(itemImageFileName, 'rb') as image:
+            pushover_response = requests.post(
+                PUSHOVER_URL,
+                data={
+                    "token": pushover_apikey,
+                    "user": pushover_userkey,
+                    "title": title,
+                    "message": message
+                },
+                files={"attachment": (itemImageFileName, image, content_type)},
+                timeout=TIMEOUT,
             )
-        }
-    )
-    logging.debug(f'PushOver response {pushover_response.text}')
+    except (OSError, requests.RequestException) as e:
+        logging.error(f'PushOver notification to user [{_redact(pushover_userkey)}] failed: {e.__class__.__name__}: {e}')
+        return False
 
     if pushover_response.status_code == 200:
         return True
-    else:
-        logging.error(f'PushOver response abnormal: status_code = {pushover_response.status_code}.')
-        logging.debug(f'PushOver full response: [{pushover_response.raw}]')
-        return False
+
+    logging.error(
+        f'PushOver response abnormal for user [{_redact(pushover_userkey)}]: '
+        f'status_code = {pushover_response.status_code}, body = {pushover_response.text[:300]}')
+    return False
