@@ -119,6 +119,25 @@ def get_stores(session, lat, long, distance_km):
     return stores
 
 
+
+def parse_store_ids(value):
+    ''' turn a comma-separated FLASHFOOD_STORE_IDS value into a list of ids (empty if unset) '''
+    return [store_id.strip() for store_id in (value or '').split(',') if store_id.strip()]
+
+
+def select_stores(stores, store_ids):
+    ''' keep only the stores in store_ids; with no store_ids, keep every store '''
+    if not store_ids:
+        return stores
+    selected = [store for store in stores if store['id'] in store_ids]
+    found = {store['id'] for store in selected}
+    for store_id in store_ids:
+        if store_id not in found:
+            logging.warning(
+                f'Store [{store_id}] from FLASHFOOD_STORE_IDS was not found within the search distance; '
+                'check the id or increase the distance.')
+    return selected
+
 def get_image(itemImageURL, itemId):
     ''' get image for notification '''
     itemImage = f'{itemId}.jpg'
