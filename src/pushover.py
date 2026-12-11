@@ -3,6 +3,13 @@ import requests
 import shutil
 
 
+def _redact(secret):
+    ''' return a log-safe form of a secret, showing only its last 4 characters '''
+    if not secret:
+        return '<unset>'
+    return f'...{str(secret)[-4:]}'
+
+
 def notify(pushover_apikey, pushover_userkeys, title, message, itemImageFileName):
     ''' notify user '''
     for pushover_userkey in pushover_userkeys:
@@ -19,7 +26,9 @@ def push_notifications(
         ):
 
     # push notification to pushover api
-    logging.debug(f'Pushover ApiKey [{pushover_apikey}] with UserKey [{pushover_userkeys}].')
+    logging.debug(
+        f'Pushover ApiKey [{_redact(pushover_apikey)}] with UserKeys '
+        f'[{", ".join(_redact(k) for k in pushover_userkeys)}].')
 
     itemImageFileName = f'{itemId}.jpg'
     itemImageRequestResponse = requests.get(itemImageURL, stream=True)
@@ -66,7 +75,7 @@ def push_notification(
         itemImageFileName
         ):
     # push notification to pushover api
-    logging.debug(f'Pushover ApiKey [{pushover_apikey}] with UserKey [{pushover_userkey}].')
+    logging.debug(f'Pushover ApiKey [{_redact(pushover_apikey)}] with UserKey [{_redact(pushover_userkey)}].')
 
     pushover_response = requests.post(
         "https://api.pushover.net/1/messages.json",

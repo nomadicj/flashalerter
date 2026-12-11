@@ -26,7 +26,7 @@ def get_flash_auth_token(username, password):
         logging.info('FlashFood api auth successful')
         response_json = json.loads(response.text)
         access_token = response_json['access_token']
-        logging.debug(f'FlashFood api auth access code; [{access_token}]')
+        logging.debug(f'FlashFood api access token obtained (ending ...{access_token[-4:]}).')
         return access_token
         
     logging.error(f'FlashFood api auth failed. Response code; [{response.status_code}]')
