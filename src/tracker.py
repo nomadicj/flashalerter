@@ -29,3 +29,18 @@ def check_item(conn, item):
         f"price [{stored_price}] -> [{item['price']}]. Updating.")
     db.update_item(conn, [item['name'], item['price'], item['id']])
     return UPDATED if stored_price != item['price'] else None
+
+
+def format_alert(item, status):
+    ''' build the alert text for an item, e.g. "Bread $1.50 (50% off $3.00)" or "Bread now $1.25 (58% off $3.00)"
+
+    The discount is only shown when there is one: items listed at (or above)
+    their original price, or without one, show just the price.
+    '''
+    price_label = 'now ' if status == UPDATED else ''
+    text = f"{item['name']} {price_label}${item['price']:.2f}"
+    original = item['original_price']
+    if original > 0 and item['price'] < original:
+        percent_off = (1 - item['price'] / original) * 100
+        text += f" ({percent_off:.0f}% off ${original:.2f})"
+    return text

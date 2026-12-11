@@ -84,28 +84,16 @@ def main():
         status = tracker.check_item(conn, item)
         if status is None:
             continue
-        push_string = 'updated.\r' if status == tracker.UPDATED else '.\r'
 
         itemImage = flash_food.get_image(item['image_url'], item['id'])
-
-        if item['original_price'] > 0 or item['original_price'] == item['price']:
-            discount = 1-(item['price']/item['original_price'])
-            discountPercent = discount*100
-            print(f"{item['name']} ${item['price']:.2f} - {discountPercent:.0f}% discount")
-            pushover.notify(
-                pushover_apikey,
-                pushover_userkeys,
-                f"{item['store']}",
-                f"{item['name']} {push_string}${item['price']:.2f} - {discountPercent:.0f}% discount",
-                itemImage)
-        else:
-            print(f"{item['name']} ${item['price']:.2f}")
-            pushover.notify(
-                pushover_apikey,
-                pushover_userkeys,
-                f"{item['store']}",
-                f"{item['name']} {push_string}${item['price']:.2f}",
-                itemImage)
+        message = tracker.format_alert(item, status)
+        print(f"{item['store']}: {message}")
+        pushover.notify(
+            pushover_apikey,
+            pushover_userkeys,
+            f"{item['store']}",
+            message,
+            itemImage)
 
 
 if __name__ == '__main__':

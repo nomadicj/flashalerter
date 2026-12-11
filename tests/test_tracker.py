@@ -56,3 +56,19 @@ def test_items_are_tracked_independently(conn):
     assert tracker.check_item(conn, item('a')) == tracker.NEW
     assert tracker.check_item(conn, item('b')) == tracker.NEW
     assert tracker.check_item(conn, item('a')) is None
+
+
+@pytest.mark.parametrize('price, original, status, expected', [
+    (1.5, 3.0, tracker.NEW, 'Bread $1.50 (50% off $3.00)'),
+    (1.25, 3.0, tracker.UPDATED, 'Bread now $1.25 (58% off $3.00)'),
+    # full-price listings (e.g. FlashFood produce bundles, $5 -> $5): no "0% off"
+    (5.0, 5.0, tracker.NEW, 'Bread $5.00'),
+    # no original price: previously a ZeroDivisionError that aborted the run
+    (0.0, 0.0, tracker.NEW, 'Bread $0.00'),
+    (2.0, 0.0, tracker.UPDATED, 'Bread now $2.00'),
+    # priced above "original": no negative discount
+    (4.0, 3.0, tracker.NEW, 'Bread $4.00'),
+])
+def test_format_alert(price, original, status, expected):
+    assert tracker.format_alert(
+        {'id': 'a', 'name': 'Bread', 'price': price, 'original_price': original}, status) == expected
