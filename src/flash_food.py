@@ -1,116 +1,135 @@
-''' FlashFood module '''
+''' FlashFood module
+
+Client for the FlashFood shopper API (https://app.shopper.flashfood.com/api/v1),
+the API used by the current FlashFood mobile app. The old api.flashfood.com API
+this project was built against now answers every request with
+400 "Please update your app. This version is no longer supported".
+
+The shopper API needs no user login. Requests must carry the app's API key
+(x-ff-api-key) and should identify themselves as a supported app version
+(flashfood-app-info, User-Agent). FlashFood can rotate the key or retire app
+versions at any time; when that happens get_stores() raises FlashFoodError with
+a message saying which setting to update.
+'''
 import logging
-import requests
-import json
 import shutil
+import requests
+
+API_BASE = 'https://app.shopper.flashfood.com/api/v1'
+
+# Identify as a supported version of the iOS app. Override with
+# FLASHFOOD_APP_INFO / FLASHFOOD_USER_AGENT if FlashFood retires this version.
+DEFAULT_APP_INFO = ('app/shopper,appversion/3.2.6,appbuild/35155,os/ios,'
+                    'osversion/18.6.1,devicemodel/Apple_iPhone14_5,deviceid/unknown')
+DEFAULT_USER_AGENT = 'Flashfood/35155 CFNetwork/3826.600.41 Darwin/24.6.0'
+
+# (connect, read) timeout in seconds for every request
+TIMEOUT = (5, 30)
+
+# How many of the returned stores have their items included in one /stores call
+STORES_WITH_ITEMS_LIMIT = 50
 
 
-def get_flash_auth_token(username, password):
-    ''' get flashfood auth token'''
-    logging.debug(f'Getting flash auth token for user {username}.')
-    headers = {
-        'Content-Type': 'application/json',
+class FlashFoodError(Exception):
+    ''' The FlashFood API refused or failed a request. '''
+
+
+def make_session(api_key, app_info=None, user_agent=None):
+    ''' build a requests session carrying the headers the shopper API expects '''
+    if not api_key:
+        raise FlashFoodError('FLASHFOOD_API_KEY is not set.')
+    session = requests.Session()
+    session.headers.update({
+        'Accept': 'application/json',
+        'Accept-Language': 'en-CA',
+        'flashfood-app-info': app_info or DEFAULT_APP_INFO,
+        'User-Agent': user_agent or DEFAULT_USER_AGENT,
+        'x-ff-api-key': api_key,
+    })
+    return session
+
+
+def _get(session, path, params=None):
+    ''' GET an API path and return the payload under "data", raising FlashFoodError on failure '''
+    url = f'{API_BASE}/{path}'
+    try:
+        response = session.get(url, params=params, timeout=TIMEOUT)
+    except requests.RequestException as e:
+        raise FlashFoodError(f'GET /{path} failed: {e.__class__.__name__}: {e}') from e
+
+    body_text = response.text[:300]
+    if response.status_code == 403:
+        raise FlashFoodError(
+            f'GET /{path} was refused (403 {body_text}). '
+            'FLASHFOOD_API_KEY is missing, wrong or has been rotated by FlashFood.')
+    if response.status_code == 400 and 'update your app' in response.text.lower():
+        raise FlashFoodError(
+            f'GET /{path} was refused as an unsupported app version (400 {body_text}). '
+            'Update FLASHFOOD_APP_INFO / FLASHFOOD_USER_AGENT to a current app version.')
+    if not response.ok:
+        raise FlashFoodError(f'GET /{path} returned {response.status_code}: {body_text}')
+
+    try:
+        body = response.json()
+    except ValueError as e:
+        raise FlashFoodError(f'GET /{path} returned non-JSON: {body_text}') from e
+    if not isinstance(body, dict) or body.get('status') != 'success' or 'data' not in body:
+        raise FlashFoodError(f'GET /{path} returned an unexpected body: {body_text}')
+    return body['data']
+
+
+def parse_item(raw):
+    ''' convert an item from the API into the fields this app uses '''
+    return {
+        'id': raw['id'],
+        'name': raw['name'],
+        # the API sends prices as strings, e.g. "1.5"
+        'price': float(raw['price']),
+        'original_price': float(raw['originalPrice']),
+        'image_url': raw.get('imageUrl'),
     }
 
-    payload = json.load(open('payload.json'))
-    payload['username'] = username
-    payload['password'] = password
 
-    response = requests.post(
-        'https://identity.flashfood.com/oauth/token',
-        headers=headers,
-        data=json.dumps(payload)
-        )
-
-    if response.status_code == 200:
-        logging.info('FlashFood api auth successful')
-        response_json = json.loads(response.text)
-        access_token = response_json['access_token']
-        logging.debug(f'FlashFood api access token obtained (ending ...{access_token[-4:]}).')
-        return access_token
-        
-    logging.error(f'FlashFood api auth failed. Response code; [{response.status_code}]')
-    return False
+def get_store_items(session, store_id):
+    ''' get the items currently listed at one store '''
+    return [parse_item(raw) for raw in _get(session, f'stores/{store_id}/items')]
 
 
-def get_nearest_store(lat, long, access_token):
-    ''' get store nearest to location '''
-    headers = {
-        'accept': '*/*',
-        'Authorization': f'Bearer {access_token}',
-    }
-
+def get_stores(session, lat, long, distance_km):
+    ''' get the stores within distance_km of (lat, long), each with its current items '''
     params = {
-        # 'latitude': lat,
-        'latitude': '49.283764',
-        # 'longitude': long,
-        'longitude': '-122.793205',
+        'searchLatitude': lat,
+        'searchLongitude': long,
+        'userLocationLatitude': lat,
+        'userLocationLongitude': long,
+        'maxDistance': int(distance_km * 1000),  # metres
+        'includeItems': 'true',
+        'storesWithItemsLimit': STORES_WITH_ITEMS_LIMIT,
     }
-
-    nearest_store = requests.get(
-        'https://api.flashfood.com/api/v1/store/nearest',
-        params=params,
-        headers=headers,
-    )
-
-    return nearest_store
-
-
-def get_items(store_id: str, access_token: str):
-    ''' get store items '''
-    headers = {
-        'accept': '*/*',
-        'Authorization': f'Bearer {access_token}',
-    }
-
-    params = {
-        'store_id': store_id,
-    }
-
-    available_items = requests.get(
-        'https://api.flashfood.com/api/v1/item/list',
-        params=params,
-        headers=headers,
-    )
-
-    return available_items.text
-
-
-def get_nearest_stores(lat, long, distance, access_token):
-    ''' get store nearest to location '''
-    headers = {
-        'accept': '*/*',
-        'Authorization': f'Bearer {access_token}'
-    }
-
-    params = {
-        'food_images': '1',
-        'latitude': lat,
-        'longitude': long,
-        'distance': distance,
-        'show_all': '1'
-    }
-
-    response = requests.get(
-        'https://api.flashfood.com/api/v1/store/list',
-        params=params,
-        headers=headers,
-    )
-
-    nearest_stores = json.loads(response.text)
     stores = []
-
-    for store in nearest_stores['success']:
-        logging.debug(f'Store data: {store}')
-        stores.append({'id': store['_id'], 'name': store['name']})
-
+    for raw in _get(session, 'stores', params):
+        if 'items' in raw:
+            items = [parse_item(item) for item in raw['items']]
+        else:
+            # stores beyond storesWithItemsLimit come back without items
+            logging.debug(f"Store [{raw['name']}] returned without items; fetching them separately.")
+            items = get_store_items(session, raw['id'])
+        stores.append({'id': raw['id'], 'name': raw['name'], 'items': items})
+        logging.debug(f"Store [{raw['name']}] ({raw['id']}) has {len(items)} items.")
     return stores
 
 
 def get_image(itemImageURL, itemId):
     ''' get image for notification '''
     itemImage = f'{itemId}.jpg'
-    itemImageRequestResponse = requests.get(itemImageURL, stream=True)
+    if not itemImageURL:
+        logging.info(f'Item [{itemId}] has no image.')
+        return 'no-image-available.png'
+    try:
+        itemImageRequestResponse = requests.get(itemImageURL, stream=True, timeout=TIMEOUT)
+    except requests.RequestException as e:
+        logging.error(f'Image download failed for item [{itemId}]: {e}')
+        return 'no-image-available.png'
 
     if itemImageRequestResponse.status_code == 200:
         with open(itemImage, 'wb') as imageFile:
@@ -118,5 +137,5 @@ def get_image(itemImageURL, itemId):
         logging.info(f'Image successfully Downloaded: {itemImage}')
         return itemImage
     else:
-        logging.error('Image Couldn\'t be retrieved')
+        logging.error(f'Image Couldn\'t be retrieved (status {itemImageRequestResponse.status_code})')
         return 'no-image-available.png'
