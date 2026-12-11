@@ -29,9 +29,15 @@ def create_table(conn):
                                         discounted_price real NOT NULL
                                     ); """
 
+    sql_create_meta_table = """ CREATE TABLE IF NOT EXISTS meta (
+                                        key text PRIMARY KEY,
+                                        value text NOT NULL
+                                    ); """
+
     try:
         c = conn.cursor()
         c.execute(sql_create_items_table)
+        c.execute(sql_create_meta_table)
     except Error as e:
         print(e)
 
@@ -80,3 +86,15 @@ def select_item(conn, item_id):
 
     row = cur.fetchall()
     return row
+
+
+def get_meta(conn, key):
+    """ return the stored value for key, or None """
+    row = conn.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+    return row[0] if row else None
+
+
+def set_meta(conn, key, value):
+    """ store value under key, replacing any previous value """
+    conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES(?, ?)", (key, value))
+    conn.commit()
