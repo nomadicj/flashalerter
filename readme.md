@@ -1,6 +1,6 @@
 ## Flashalerter
 
-Polls FlashFood for discounted items at stores near a location and sends an [ntfy](https://ntfy.sh) push notification for each new item or price drop.
+Polls FlashFood for discounted items at stores near a location and sends an [ntfy](https://ntfy.sh) push notification for each new item or price drop. Optionally, Claude Haiku labels each item buy, maybe or skip against the household's preferences (see [Buy / skip classifier](#buy--skip-classifier)).
 
 ### FlashFood API
 
@@ -29,12 +29,33 @@ Set these in `.env` (see `.env.example`):
 | `NTFY_TOPIC` | yes | ntfy topic to publish alerts to. Everyone subscribed to it in the ntfy app gets every alert. On the public ntfy.sh server anyone who knows the name can read it, so use a long random name. |
 | `NTFY_URL` | no | ntfy server (default `https://ntfy.sh`) |
 | `NTFY_TOKEN` | no | ntfy access token, for a protected topic on a self-hosted or paid server |
+| `CLASSIFIER_MODE` | no | `off` (default), `shadow` or `filter`: see [Buy / skip classifier](#buy--skip-classifier) |
+| `ANTHROPIC_API_KEY` | with the classifier | Anthropic API key for the classifier |
+| `PREFERENCES_FILE` | no | Household preferences for the classifier (default `/config/preferences.md`, i.e. `config/preferences.md` next to `docker-compose.yml`) |
 | `DB_FILE` | yes | SQLite file used to remember items already alerted on |
 | `LOG_LEVEL` | no | `info` (default), `debug`, ... |
 
 ### Getting alerts
 
 Install the ntfy app ([Android](https://play.google.com/store/apps/details?id=io.heckel.ntfy), [iOS](https://apps.apple.com/app/ntfy/id1625396347)) and subscribe to the `NTFY_TOPIC` topic on the `NTFY_URL` server. To stop someone getting alerts, they unsubscribe; to cut everyone off, change the topic.
+
+### Buy / skip classifier
+
+Each run, the new and repriced items go to Claude Haiku (`claude-haiku-5-5`) in one request, together with
+`config/preferences.md`, a plain-English description of what the household buys and doesn't. Claude labels each
+item **buy**, **maybe** or **skip** with a short reason. Runs with nothing new make no request. At Haiku's prices
+this costs well under a dollar a month; each request's token counts are logged.
+
+1. Copy `config/preferences.example.md` to `config/preferences.md` and edit it. It's re-read every run.
+   `config/preferences.md` is gitignored.
+2. Set `ANTHROPIC_API_KEY` and `CLASSIFIER_MODE=shadow` in `.env`.
+3. In **shadow** mode every item still alerts, with a line such as `🟢 Buy: you buy fish weekly` added, so you can
+   see how well it judges. Every verdict is also logged (`grep Classifier log/*.log`).
+4. When you trust it, set `CLASSIFIER_MODE=filter`: buy alerts at high priority, maybe at low priority (no sound
+   on most phones), and skip isn't sent but is still logged with its reason.
+
+It fails open: if the key or preferences file is missing, the API call fails or is refused, or an item gets no
+verdict, the item alerts exactly as it would with the classifier off.
 
 ### Development
 

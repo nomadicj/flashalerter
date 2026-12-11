@@ -58,3 +58,10 @@ def test_network_errors_return_false(error):
     notifier = ntfy.Notifier('t')
     with mock.patch.object(notifier.session, 'post', side_effect=error):
         assert not notifier.notify('S', 'm')
+
+
+def test_priority_is_sent_when_set():
+    notifier = ntfy.Notifier('t')
+    with mock.patch.object(notifier.session, 'post', return_value=response()) as post:
+        notifier.notify('S', 'm', priority=4)
+    assert post.call_args.kwargs['json']['priority'] == 4

@@ -6,6 +6,7 @@ import flash_food
 import ntfy
 import db
 import tracker
+import classifier
 
 
 # Set vars
@@ -16,6 +17,8 @@ flashfood_store_ids = flash_food.parse_store_ids(os.getenv('FLASHFOOD_STORE_IDS'
 ntfy_topic = os.getenv('NTFY_TOPIC')
 ntfy_server = os.getenv('NTFY_URL')
 ntfy_token = os.getenv('NTFY_TOKEN')
+classifier_mode = classifier.parse_mode(os.getenv('CLASSIFIER_MODE'))
+preferences_file = os.getenv('PREFERENCES_FILE', default=classifier.DEFAULT_PREFERENCES_FILE)
 db_file = os.getenv('DB_FILE')
 log_level = os.getenv('LOG_LEVEL', default='info').upper()
 logging_filename = f'{datetime.now().replace(microsecond=0).isoformat()}.log'
@@ -34,6 +37,7 @@ logging.warning('Flashalerter starting...')
 logging.debug(f'DB file set to [{db_file}].')
 logging.info(f'Logging set to [{log_level}].')
 logging.info(f'Alerts go to ntfy server [{ntfy_server or ntfy.DEFAULT_SERVER}].')
+logging.info(f'Classifier mode [{classifier_mode}].')
 logging.info(f'Stores to be polled: [{len(flashfood_store_ids) or "all within range"}].')
 logging.debug(f'StoreIDs; [{flashfood_store_ids}]')
 
@@ -52,6 +56,14 @@ def init_db():
         logging.error('Error! cannot create the database connection.')
 
     return conn
+
+
+def make_classifier():
+    ''' build the classifier for this run; with it off, every item alerts as before '''
+    preferences = None
+    if classifier_mode != classifier.OFF:
+        preferences = classifier.load_preferences(preferences_file)
+    return classifier.Classifier(classifier_mode, preferences)
 
 
 def main():
@@ -93,15 +105,31 @@ def main():
         logging.warning(f'No items from the current FlashFood API in the DB yet: '
                         f'recording [{len(items)}] items without alerting.')
 
+    alerts = []
     for item in items:
         logging.debug(f'Item [{item}]')
         status = tracker.check_item(conn, item)
         if status is None or seeding:
             continue
+        alerts.append((item, status))
 
+    judge = make_classifier() if alerts else None
+    verdicts = judge.classify(alerts) if judge else {}
+
+    for item, status in alerts:
         message = tracker.format_alert(item, status)
+        verdict = verdicts.get(str(item['id']))
+        if verdict:
+            logging.info(f"Classifier: [{item['name']}] at [{item['store']}] -> {verdict[0]}: {verdict[1]}")
+        routed = judge.route(message, verdict) if judge else (message, None)
+        if routed is None:
+            print(f"{item['store']}: {message} (not sent: {verdict[1]})")
+            continue
+
+        message, priority = routed
         print(f"{item['store']}: {message}")
-        notifier.notify(item['store'], message, image_url=item['image_url'], tags=['shopping_cart'])
+        notifier.notify(item['store'], message, image_url=item['image_url'],
+                        tags=['shopping_cart'], priority=priority)
 
     if seeding:
         tracker.mark_seeded(conn)

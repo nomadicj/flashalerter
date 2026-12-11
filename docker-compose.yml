@@ -11,6 +11,8 @@ services:
       - type: bind
         source: ./db
         target: /db
+      # preferences.md for the classifier (short syntax: the folder is created if missing)
+      - ./config:/config:ro
 volumes:
   logs:
     driver: local
