@@ -5,6 +5,21 @@ import db
 NEW = 'new'
 UPDATED = 'updated'
 
+# Which API the stored item ids came from. Item ids from the old api.flashfood.com
+# don't match the shopper API's, so a DB without this marker is re-seeded.
+ITEM_SOURCE = 'shopper-api-v1'
+
+
+def needs_seed(conn):
+    ''' True when the DB has no items from the current API yet (first run, new DB file,
+    or a DB from before the move to the shopper API): record items without alerting '''
+    return db.get_meta(conn, 'item_source') != ITEM_SOURCE
+
+
+def mark_seeded(conn):
+    ''' record that the DB now holds items from the current API '''
+    db.set_meta(conn, 'item_source', ITEM_SOURCE)
+
 
 def check_item(conn, item):
     ''' record the item in the DB and return NEW, UPDATED (price changed) or None (nothing to alert on)

@@ -79,10 +79,15 @@ def main():
 
     conn = init_db()
 
+    seeding = tracker.needs_seed(conn)
+    if seeding:
+        logging.warning(f'No items from the current FlashFood API in the DB yet: '
+                        f'recording [{len(items)}] items without alerting.')
+
     for item in items:
         logging.debug(f'Item [{item}]')
         status = tracker.check_item(conn, item)
-        if status is None:
+        if status is None or seeding:
             continue
 
         itemImage = flash_food.get_image(item['image_url'], item['id'])
@@ -94,6 +99,11 @@ def main():
             f"{item['store']}",
             message,
             itemImage)
+
+    if seeding:
+        tracker.mark_seeded(conn)
+        print(f'Recorded {len(items)} current items without alerting; '
+              'future runs alert on new items and price changes.')
 
 
 if __name__ == '__main__':

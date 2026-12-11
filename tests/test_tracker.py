@@ -72,3 +72,26 @@ def test_items_are_tracked_independently(conn):
 def test_format_alert(price, original, status, expected):
     assert tracker.format_alert(
         {'id': 'a', 'name': 'Bread', 'price': price, 'original_price': original}, status) == expected
+
+
+def test_fresh_db_needs_seed_until_marked(conn):
+    assert tracker.needs_seed(conn)
+    tracker.mark_seeded(conn)
+    assert not tracker.needs_seed(conn)
+
+
+def test_db_from_old_api_needs_seed(conn):
+    # a DB created before the move to the shopper API has items but no marker
+    db.create_item(conn, ['5ccc4fa913ed23170c14db02', 'Old item', 2.0])
+    assert tracker.needs_seed(conn)
+
+
+def test_seed_marker_survives_reconnect(tmp_path):
+    path = str(tmp_path / 'flashalerter.db')
+    first = db.create_connection(path)
+    db.create_table(first)
+    tracker.mark_seeded(first)
+    first.close()
+    second = db.create_connection(path)
+    db.create_table(second)
+    assert not tracker.needs_seed(second)
