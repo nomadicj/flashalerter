@@ -3,7 +3,7 @@ import sys
 import logging
 from datetime import datetime
 import flash_food
-import pushover
+import ntfy
 import db
 import tracker
 
@@ -13,9 +13,9 @@ flashfood_api_key = os.getenv('FLASHFOOD_API_KEY')
 flashfood_app_info = os.getenv('FLASHFOOD_APP_INFO')
 flashfood_user_agent = os.getenv('FLASHFOOD_USER_AGENT')
 flashfood_store_ids = flash_food.parse_store_ids(os.getenv('FLASHFOOD_STORE_IDS'))
-pushover_apikey = os.getenv('PUSHOVER_APIKEY')
-pushover_userkey = os.getenv('PUSHOVER_USERKEY')
-pushover_userkeys = os.getenv('PUSHOVER_USERKEYS').split(',')
+ntfy_topic = os.getenv('NTFY_TOPIC')
+ntfy_server = os.getenv('NTFY_URL')
+ntfy_token = os.getenv('NTFY_TOKEN')
 db_file = os.getenv('DB_FILE')
 log_level = os.getenv('LOG_LEVEL', default='info').upper()
 logging_filename = f'{datetime.now().replace(microsecond=0).isoformat()}.log'
@@ -33,7 +33,7 @@ logging.basicConfig(
 logging.warning('Flashalerter starting...')
 logging.debug(f'DB file set to [{db_file}].')
 logging.info(f'Logging set to [{log_level}].')
-logging.info(f'Total [{len(pushover_userkeys)}] users to be notified.')
+logging.info(f'Alerts go to ntfy server [{ntfy_server or ntfy.DEFAULT_SERVER}].')
 logging.info(f'Stores to be polled: [{len(flashfood_store_ids) or "all within range"}].')
 logging.debug(f'StoreIDs; [{flashfood_store_ids}]')
 
@@ -55,6 +55,13 @@ def init_db():
 
 
 def main():
+
+    try:
+        notifier = ntfy.Notifier(ntfy_topic, ntfy_server, ntfy_token)
+    except ntfy.NtfyError as e:
+        logging.critical(f'{e} Exiting.')
+        print(f'Critical error: {e} Exiting.')
+        sys.exit(1)
 
     lat: float = 49.2568
     long: float = -122.8255
@@ -92,15 +99,9 @@ def main():
         if status is None or seeding:
             continue
 
-        itemImage = flash_food.get_image(item['image_url'], item['id'])
         message = tracker.format_alert(item, status)
         print(f"{item['store']}: {message}")
-        pushover.notify(
-            pushover_apikey,
-            pushover_userkeys,
-            f"{item['store']}",
-            message,
-            itemImage)
+        notifier.notify(item['store'], message, image_url=item['image_url'], tags=['shopping_cart'])
 
     if seeding:
         tracker.mark_seeded(conn)

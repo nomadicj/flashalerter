@@ -12,7 +12,6 @@ versions at any time; when that happens get_stores() raises FlashFoodError with
 a message saying which setting to update.
 '''
 import logging
-import shutil
 import requests
 
 API_BASE = 'https://app.shopper.flashfood.com/api/v1'
@@ -137,24 +136,3 @@ def select_stores(stores, store_ids):
                 f'Store [{store_id}] from FLASHFOOD_STORE_IDS was not found within the search distance; '
                 'check the id or increase the distance.')
     return selected
-
-def get_image(itemImageURL, itemId):
-    ''' get image for notification '''
-    itemImage = f'{itemId}.jpg'
-    if not itemImageURL:
-        logging.info(f'Item [{itemId}] has no image.')
-        return 'no-image-available.png'
-    try:
-        itemImageRequestResponse = requests.get(itemImageURL, stream=True, timeout=TIMEOUT)
-    except requests.RequestException as e:
-        logging.error(f'Image download failed for item [{itemId}]: {e}')
-        return 'no-image-available.png'
-
-    if itemImageRequestResponse.status_code == 200:
-        with open(itemImage, 'wb') as imageFile:
-            shutil.copyfileobj(itemImageRequestResponse.raw, imageFile)
-        logging.info(f'Image successfully Downloaded: {itemImage}')
-        return itemImage
-    else:
-        logging.error(f'Image Couldn\'t be retrieved (status {itemImageRequestResponse.status_code})')
-        return 'no-image-available.png'

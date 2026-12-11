@@ -107,10 +107,6 @@ def test_get_stores_wraps_network_errors(session):
             flash_food.get_stores(session, 1, 2, 3)
 
 
-def test_get_image_without_url_uses_placeholder():
-    assert flash_food.get_image(None, 'x') == 'no-image-available.png'
-
-
 @pytest.mark.parametrize('value, expected', [
     (None, []), ('', []), (' , ', []),
     ('5d0bd76b8894a4ebbfd7048a', ['5d0bd76b8894a4ebbfd7048a']),
