@@ -5,6 +5,7 @@ from datetime import datetime
 import flash_food
 import pushover
 import db
+import tracker
 
 
 # Set vars
@@ -80,29 +81,10 @@ def main():
 
     for item in items:
         logging.debug(f'Item [{item}]')
-        item_row = db.select_item(conn, item['id'])
-        logging.debug(f'Select returned [{item_row}]')
-        push_string = ''
-
-        if len(item_row) == 1:
-            logging.debug("%[item['id']] seen before...")
-            if item_row[0][1] != item['name']:
-                logging.debug("DB: [%item_row[0][1]] != [%item['name']]")
-            elif item_row[0][2] != item['price']:
-                logging.debug("DB: [%item_row[0][2]] != [%item['price']]")
-                logging.debug('... and changed. Updating...')
-                db.update_item(conn, [item['name'], item['price'], item['id']])
-                push_string = 'updated.\r'
-            else:
-                logging.debug('... and unchanged. Skipping on...')
-                continue
-        elif len(item_row) > 1:
-            logging.error(f"Primary key constraint violated. Count of rows with {item['id']} is {len(item_row)}.")
+        status = tracker.check_item(conn, item)
+        if status is None:
             continue
-        else:
-            logging.debug("[%item['id']] not seen before.")
-            db.create_item(conn, [item['id'], item['name'], item['price']])
-            push_string = '.\r'
+        push_string = 'updated.\r' if status == tracker.UPDATED else '.\r'
 
         itemImage = flash_food.get_image(item['image_url'], item['id'])
 
