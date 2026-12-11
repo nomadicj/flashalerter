@@ -1,6 +1,6 @@
 ## Flashalerter
 
-Polls FlashFood for discounted items at stores near a location and sends a Pushover alert for each new item or price drop.
+Polls FlashFood for discounted items at stores near a location and sends an [ntfy](https://ntfy.sh) push notification for each new item or price drop.
 
 ### FlashFood API
 
@@ -26,9 +26,15 @@ Set these in `.env` (see `.env.example`):
 | `FLASHFOOD_API_KEY` | yes | FlashFood shopper API key |
 | `FLASHFOOD_APP_INFO`, `FLASHFOOD_USER_AGENT` | no | Override the app version the client identifies as |
 | `FLASHFOOD_STORE_IDS` | no | Comma-separated store ids to alert on. Unset: every store within range of the location in `main.py`. Ids not found within range are logged as warnings. |
-| `PUSHOVER_APIKEY`, `PUSHOVER_USERKEYS` | yes | Pushover application token and comma-separated user keys |
+| `NTFY_TOPIC` | yes | ntfy topic to publish alerts to. Everyone subscribed to it in the ntfy app gets every alert. On the public ntfy.sh server anyone who knows the name can read it, so use a long random name. |
+| `NTFY_URL` | no | ntfy server (default `https://ntfy.sh`) |
+| `NTFY_TOKEN` | no | ntfy access token, for a protected topic on a self-hosted or paid server |
 | `DB_FILE` | yes | SQLite file used to remember items already alerted on |
 | `LOG_LEVEL` | no | `info` (default), `debug`, ... |
+
+### Getting alerts
+
+Install the ntfy app ([Android](https://play.google.com/store/apps/details?id=io.heckel.ntfy), [iOS](https://apps.apple.com/app/ntfy/id1625396347)) and subscribe to the `NTFY_TOPIC` topic on the `NTFY_URL` server. To stop someone getting alerts, they unsubscribe; to cut everyone off, change the topic.
 
 ### Development
 
