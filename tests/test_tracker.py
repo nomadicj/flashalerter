@@ -95,3 +95,10 @@ def test_seed_marker_survives_reconnect(tmp_path):
     second = db.create_connection(path)
     db.create_table(second)
     assert not tracker.needs_seed(second)
+
+
+def test_create_connection_works_on_current_python(tmp_path):
+    # sqlite3.version was removed in Python 3.14; using it crashed create_connection
+    connection = db.create_connection(str(tmp_path / 'x.db'))
+    assert connection is not None
+    connection.close()

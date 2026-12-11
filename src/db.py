@@ -8,7 +8,7 @@ def create_connection(db_file):
     conn = None
     try:
         conn = sqlite3.connect(db_file)
-        logging.info(f'Connection to SQLite {sqlite3.version} successful')
+        logging.info(f'Connection to SQLite {sqlite3.sqlite_version} successful')
     except Error as e:
         print(e)
         logging.error(f'Connection to SQLite errored: {e}')
