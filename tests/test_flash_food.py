@@ -131,3 +131,18 @@ def test_select_stores_keeps_only_configured_ids():
 def test_select_stores_warns_about_ids_out_of_range(caplog):
     assert [s['id'] for s in flash_food.select_stores(STORES, ['a', 'zzz'])] == ['a']
     assert 'zzz' in caplog.text
+
+
+def test_item_link_defaults_to_opening_the_app():
+    assert flash_food.item_link({'id': 'i1', 'store_id': 's1'}) == 'https://flashfood.app.link/'
+
+
+def test_item_link_template_fills_and_escapes_ids():
+    link = flash_food.item_link({'id': 'a b', 'store_id': 's/1'},
+                                'https://flashfood.app.link/?item={item_id}&store={store_id}')
+    assert link == 'https://flashfood.app.link/?item=a%20b&store=s%2F1'
+
+
+def test_item_link_bad_template_falls_back(caplog):
+    assert flash_food.item_link({'id': 'i1'}, 'https://x/{nope}') == flash_food.DEFAULT_ITEM_LINK
+    assert 'not a valid template' in caplog.text

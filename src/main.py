@@ -13,6 +13,7 @@ import classifier
 flashfood_api_key = os.getenv('FLASHFOOD_API_KEY')
 flashfood_app_info = os.getenv('FLASHFOOD_APP_INFO')
 flashfood_user_agent = os.getenv('FLASHFOOD_USER_AGENT')
+flashfood_item_link = os.getenv('FLASHFOOD_ITEM_LINK')
 flashfood_store_ids = flash_food.parse_store_ids(os.getenv('FLASHFOOD_STORE_IDS'))
 ntfy_topic = os.getenv('NTFY_TOPIC')
 ntfy_server = os.getenv('NTFY_URL')
@@ -95,7 +96,7 @@ def main():
 
     for store in nearest_stores:
         for store_item in store['items']:
-            store_item.update({'store': store['name']})
+            store_item.update({'store': store['name'], 'store_id': store['id']})
             items.append(store_item)
 
     conn = init_db()
@@ -129,6 +130,7 @@ def main():
         message, priority = routed
         print(f"{item['store']}: {message}")
         notifier.notify(item['store'], message, image_url=item['image_url'],
+                        click_url=flash_food.item_link(item, flashfood_item_link),
                         tags=['shopping_cart'], priority=priority)
 
     if seeding:
