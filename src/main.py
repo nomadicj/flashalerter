@@ -7,6 +7,7 @@ import ntfy
 import db
 import tracker
 import classifier
+import feedback
 
 
 # Set vars
@@ -18,6 +19,7 @@ flashfood_store_ids = flash_food.parse_store_ids(os.getenv('FLASHFOOD_STORE_IDS'
 ntfy_topic = os.getenv('NTFY_TOPIC')
 ntfy_server = os.getenv('NTFY_URL')
 ntfy_token = os.getenv('NTFY_TOKEN')
+ntfy_feedback_topic = os.getenv('NTFY_FEEDBACK_TOPIC')
 classifier_mode = classifier.parse_mode(os.getenv('CLASSIFIER_MODE'))
 preferences_file = os.getenv('PREFERENCES_FILE', default=classifier.DEFAULT_PREFERENCES_FILE)
 db_file = os.getenv('DB_FILE')
@@ -39,6 +41,7 @@ logging.debug(f'DB file set to [{db_file}].')
 logging.info(f'Logging set to [{log_level}].')
 logging.info(f'Alerts go to ntfy server [{ntfy_server or ntfy.DEFAULT_SERVER}].')
 logging.info(f'Classifier mode [{classifier_mode}].')
+logging.info(f"Feedback buttons [{'on' if ntfy_feedback_topic else 'off'}].")
 logging.info(f'Stores to be polled: [{len(flashfood_store_ids) or "all within range"}].')
 logging.debug(f'StoreIDs; [{flashfood_store_ids}]')
 
@@ -114,8 +117,11 @@ def main():
             continue
         alerts.append((item, status))
 
+    # read the 👍/👎 votes sent since the last run, even when nothing new is listed
+    feedback.collect(conn, notifier, ntfy_feedback_topic)
+
     judge = make_classifier() if alerts else None
-    verdicts = judge.classify(alerts) if judge else {}
+    verdicts = judge.classify(alerts, feedback.examples(conn)) if judge else {}
 
     for item, status in alerts:
         message = tracker.format_alert(item, status)
@@ -123,15 +129,19 @@ def main():
         if verdict:
             logging.info(f"Classifier: [{item['name']}] at [{item['store']}] -> {verdict[0]}: {verdict[1]}")
         routed = judge.route(message, verdict) if judge else (message, None)
+        db.record_alert(conn, item, verdict)
         if routed is None:
             print(f"{item['store']}: {message} (not sent: {verdict[1]})")
             continue
 
         message, priority = routed
         print(f"{item['store']}: {message}")
+        actions = feedback.buttons(ntfy_server, ntfy_feedback_topic, item['id'])
+        cart_link = flash_food.item_link(item, flashfood_item_link)
+        if cart_link:
+            actions.append({'action': 'view', 'label': '🛒 Add to cart', 'url': cart_link, 'clear': True})
         notifier.notify(item['store'], message, image_url=item['image_url'],
-                        click_url=flash_food.item_link(item, flashfood_item_link),
-                        tags=['shopping_cart'], priority=priority)
+                        tags=['shopping_cart'], priority=priority, actions=actions)
 
     if seeding:
         tracker.mark_seeded(conn)

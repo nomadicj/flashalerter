@@ -65,3 +65,11 @@ def test_priority_is_sent_when_set():
     with mock.patch.object(notifier.session, 'post', return_value=response()) as post:
         notifier.notify('S', 'm', priority=4)
     assert post.call_args.kwargs['json']['priority'] == 4
+
+
+def test_actions_are_sent_and_capped_at_three():
+    notifier = ntfy.Notifier('t')
+    actions = [{'action': 'view', 'label': str(n), 'url': 'https://x'} for n in range(4)]
+    with mock.patch.object(notifier.session, 'post', return_value=response()) as post:
+        notifier.notify('S', 'm', actions=actions)
+    assert post.call_args.kwargs['json']['actions'] == actions[:3]

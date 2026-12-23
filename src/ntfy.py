@@ -30,9 +30,10 @@ class Notifier:
         if token:
             self.session.headers['Authorization'] = f'Bearer {token}'
 
-    def notify(self, title, message, image_url=None, click_url=None, tags=None, priority=None):
+    def notify(self, title, message, image_url=None, click_url=None, tags=None, priority=None, actions=None):
         ''' publish one notification; returns True if the server accepted it.
-        priority is ntfy's 1 (min) to 5 (max); unset means the default, 3. '''
+        priority is ntfy's 1 (min) to 5 (max); unset means the default, 3.
+        actions is a list of ntfy action buttons (at most 3). '''
         payload = {'topic': self.topic, 'title': title, 'message': message}
         if image_url:
             # ntfy shows an external URL as an image attachment; nothing is downloaded here
@@ -43,6 +44,8 @@ class Notifier:
             payload['tags'] = list(tags)
         if priority:
             payload['priority'] = priority
+        if actions:
+            payload['actions'] = list(actions)[:3]
 
         try:
             response = self.session.post(self.server, json=payload, timeout=TIMEOUT)

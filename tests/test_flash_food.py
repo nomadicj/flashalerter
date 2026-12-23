@@ -133,8 +133,8 @@ def test_select_stores_warns_about_ids_out_of_range(caplog):
     assert 'zzz' in caplog.text
 
 
-def test_item_link_defaults_to_opening_the_app():
-    assert flash_food.item_link({'id': 'i1', 'store_id': 's1'}) == 'https://flashfood.app.link/'
+def test_item_link_is_off_without_a_template():
+    assert flash_food.item_link({'id': 'i1', 'store_id': 's1'}) is None
 
 
 def test_item_link_template_fills_and_escapes_ids():
@@ -143,6 +143,6 @@ def test_item_link_template_fills_and_escapes_ids():
     assert link == 'https://flashfood.app.link/?item=a%20b&store=s%2F1'
 
 
-def test_item_link_bad_template_falls_back(caplog):
-    assert flash_food.item_link({'id': 'i1'}, 'https://x/{nope}') == flash_food.DEFAULT_ITEM_LINK
+def test_item_link_bad_template_gives_no_link(caplog):
+    assert flash_food.item_link({'id': 'i1'}, 'https://x/{nope}') is None
     assert 'not a valid template' in caplog.text
