@@ -25,11 +25,12 @@ Set these in `.env` (see `.env.example`):
 |---|---|---|
 | `FLASHFOOD_API_KEY` | yes | FlashFood shopper API key |
 | `FLASHFOOD_APP_INFO`, `FLASHFOOD_USER_AGENT` | no | Override the app version the client identifies as |
-| `FLASHFOOD_ITEM_LINK` | no | Where tapping an alert goes. Default `https://flashfood.app.link/` opens the FlashFood app (or its download page). A template can use `{item_id}` and `{store_id}`. |
+| `FLASHFOOD_ITEM_LINK` | no | Link that opens one item in the FlashFood app, as a template using `{item_id}` and `{store_id}`. When set, alerts get a **🛒 Add to cart** button. FlashFood publishes no format for this, so it's unset by default. |
 | `FLASHFOOD_STORE_IDS` | no | Comma-separated store ids to alert on. Unset: every store within range of the location in `main.py`. Ids not found within range are logged as warnings. |
 | `NTFY_TOPIC` | yes | ntfy topic to publish alerts to. Everyone subscribed to it in the ntfy app gets every alert. On the public ntfy.sh server anyone who knows the name can read it, so use a long random name. |
 | `NTFY_URL` | no | ntfy server (default `https://ntfy.sh`) |
 | `NTFY_TOKEN` | no | ntfy access token, for a protected topic on a self-hosted or paid server |
+| `NTFY_FEEDBACK_TOPIC` | no | Second ntfy topic for the 👍/👎 buttons on alerts: see [Feedback](#feedback). Don't subscribe to it. |
 | `CLASSIFIER_MODE` | no | `off` (default), `shadow` or `filter`: see [Buy / skip classifier](#buy--skip-classifier) |
 | `ANTHROPIC_API_KEY` | with the classifier | Anthropic API key for the classifier |
 | `PREFERENCES_FILE` | no | Household preferences for the classifier (default `/config/preferences.md`, i.e. `config/preferences.md` next to `docker-compose.yml`) |
@@ -54,6 +55,17 @@ this costs well under a dollar a month; each request's token counts are logged.
    see how well it judges. Every verdict is also logged (`grep Classifier log/*.log`).
 4. When you trust it, set `CLASSIFIER_MODE=filter`: buy alerts at high priority, maybe at low priority (no sound
    on most phones), and skip isn't sent but is still logged with its reason.
+
+#### Feedback
+
+With `NTFY_FEEDBACK_TOPIC` set, every alert has **👍** and **👎** buttons. Tapping one dismisses the alert, and the
+phone posts the vote to the feedback topic. Each run reads the new votes and stores the latest one per item.
+The classifier then sees the 30 most recent votes as examples, and they outrank the written preferences for
+similar items. Each vote is logged with what the classifier had said (`grep Feedback log/*.log`), which shows
+how often it agrees with you before you switch to `filter`.
+
+ntfy.sh keeps messages for 12 hours, so votes made overnight are read on the first morning run. Anyone who
+knows the alert topic can see the feedback topic's name in the buttons, so keep both topics private.
 
 It fails open: if the key or preferences file is missing, the API call fails or is refused, or an item gets no
 verdict, the item alerts exactly as it would with the classifier off.

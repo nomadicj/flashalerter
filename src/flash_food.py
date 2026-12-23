@@ -24,13 +24,6 @@ DEFAULT_APP_INFO = ('app/shopper,appversion/3.2.6,appbuild/35155,os/ios,'
                     'osversion/18.6.1,devicemodel/Apple_iPhone14_5,deviceid/unknown')
 DEFAULT_USER_AGENT = 'Flashfood/35155 CFNetwork/3826.600.41 Darwin/24.6.0'
 
-# Where tapping an alert goes. FlashFood's app links (Branch, flashfood.app.link)
-# open the FlashFood app when it's installed, or its download page when it isn't.
-# FlashFood publishes no format for linking to one item, so by default this opens
-# the app's home screen. Set FLASHFOOD_ITEM_LINK to a template using {item_id}
-# and {store_id} once the format is known (e.g. from an item shared from the app).
-DEFAULT_ITEM_LINK = 'https://flashfood.app.link/'
-
 # (connect, read) timeout in seconds for every request
 TIMEOUT = (5, 30)
 
@@ -129,15 +122,20 @@ def get_stores(session, lat, long, distance_km):
 
 
 def item_link(item, template=None):
-    ''' the link an alert for this item opens when tapped '''
-    template = template or DEFAULT_ITEM_LINK
+    ''' the link that opens this item in the FlashFood app, from the FLASHFOOD_ITEM_LINK
+    template ({item_id}, {store_id}); None when no template is set or it is invalid.
+
+    FlashFood publishes no format for linking to one item, so there is no default:
+    the plain app link (flashfood.app.link) opens the app store, not the item. '''
+    if not template:
+        return None
     try:
         return template.format(item_id=quote(str(item['id']), safe=''),
                                store_id=quote(str(item.get('store_id', '')), safe=''))
     except (KeyError, IndexError, ValueError) as e:
         logging.error(f'FLASHFOOD_ITEM_LINK [{template}] is not a valid template ({e}); '
-                      f'using [{DEFAULT_ITEM_LINK}].')
-        return DEFAULT_ITEM_LINK
+                      'no "Add to cart" button.')
+        return None
 
 
 def parse_store_ids(value):
