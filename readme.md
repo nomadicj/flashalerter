@@ -58,6 +58,20 @@ this costs well under a dollar a month; each request's token counts are logged.
 It fails open: if the key or preferences file is missing, the API call fails or is refused, or an item gets no
 verdict, the item alerts exactly as it would with the classifier off.
 
+### Deployment
+
+Merging to `master` is shipping:
+
+1. GitHub Actions (`.github/workflows/test.yml`) builds the Docker image and runs the tests inside it, on every PR and on every push to `master`.
+2. On nuc01, `deploy/nuc01-deploy.sh` runs from cron every 5 minutes. When `master` has a new commit whose `test` check passed, it fast-forwards `~/flashalerter` to it and builds `nomadicj/flashalerter:<sha>`, also tagged `:beta`. Deploy messages go to `~/flashalerter-deploy.log`.
+3. The flashalerter cron job (`make deploy`) starts the `:beta` image on its next run.
+
+nuc01 only reads from GitHub. Nothing on GitHub can reach it, so the public repo's PRs can't run code there.
+The 5 newest commit images are kept. Roll back with `docker tag nomadicj/flashalerter:<old sha> nomadicj/flashalerter:beta`.
+The next merge to `master` deploys over a rollback.
+
+Secrets (`.env`) and `config/preferences.md` exist only on nuc01.
+
 ### Development
 
 ```
