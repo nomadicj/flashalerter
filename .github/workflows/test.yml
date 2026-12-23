@@ -1,0 +1,24 @@
+name: test
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  # nuc01 deploys a master commit only after this job passes on it (deploy/nuc01-deploy.sh).
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the production image
+        run: docker build -t flashalerter:ci .
+      - name: Run the tests inside the production image
+        run: >
+          docker run --rm -v "$PWD:/repo:ro" -w /repo -e PYTHONDONTWRITEBYTECODE=1
+          flashalerter:ci
+          sh -c "pip install -q --root-user-action=ignore -r requirements-dev.txt && python3 -m pytest -q -p no:cacheprovider tests"
