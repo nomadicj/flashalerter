@@ -121,20 +121,26 @@ def get_stores(session, lat, long, distance_km):
 
 
 
-def item_link(item, template=None):
-    ''' the link that opens this item in the FlashFood app, from the FLASHFOOD_ITEM_LINK
-    template ({item_id}, {store_id}); None when no template is set or it is invalid.
+# The FlashFood app's links (flashfoodapp://) can open only these screens: Favorites,
+# Flashback, InviteFriends, Loyalty, Pickups, Referral, Rewards, Savings and Stores
+# (SupportedDeepLinkRoutes in app 3.21.0). None opens a single item, so the closest
+# is the item's store page; the app reads the store id from "id" (or store_id).
+DEFAULT_APP_LINK = 'flashfoodapp://stores?id={store_id}'
 
-    FlashFood publishes no format for linking to one item, so there is no default:
-    the plain app link (flashfood.app.link) opens the app store, not the item. '''
-    if not template:
+
+def item_link(item, template=None):
+    ''' the link the "Open in FlashFood" button opens for this item: template (FLASHFOOD_ITEM_LINK)
+    with {item_id} and {store_id} filled in, or the store's page in the app by default.
+    Returns None when the template is "off" or invalid. '''
+    template = DEFAULT_APP_LINK if template is None or not template.strip() else template.strip()
+    if template.lower() == 'off':
         return None
     try:
         return template.format(item_id=quote(str(item['id']), safe=''),
                                store_id=quote(str(item.get('store_id', '')), safe=''))
     except (KeyError, IndexError, ValueError) as e:
         logging.error(f'FLASHFOOD_ITEM_LINK [{template}] is not a valid template ({e}); '
-                      'no "Add to cart" button.')
+                      'no "Open in FlashFood" button.')
         return None
 
 

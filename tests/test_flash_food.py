@@ -133,8 +133,13 @@ def test_select_stores_warns_about_ids_out_of_range(caplog):
     assert 'zzz' in caplog.text
 
 
-def test_item_link_is_off_without_a_template():
-    assert flash_food.item_link({'id': 'i1', 'store_id': 's1'}) is None
+def test_item_link_defaults_to_the_store_page_in_the_app():
+    assert flash_food.item_link({'id': 'i1', 'store_id': 's1'}) == 'flashfoodapp://stores?id=s1'
+    assert flash_food.item_link({'id': 'i1', 'store_id': 's1'}, '  ') == 'flashfoodapp://stores?id=s1'
+
+
+def test_item_link_off():
+    assert flash_food.item_link({'id': 'i1', 'store_id': 's1'}, 'off') is None
 
 
 def test_item_link_template_fills_and_escapes_ids():

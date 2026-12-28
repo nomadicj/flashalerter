@@ -137,9 +137,9 @@ def main():
         message, priority = routed
         print(f"{item['store']}: {message}")
         actions = feedback.buttons(ntfy_server, ntfy_feedback_topic, item['id'])
-        cart_link = flash_food.item_link(item, flashfood_item_link)
-        if cart_link:
-            actions.append({'action': 'view', 'label': '🛒 Add to cart', 'url': cart_link, 'clear': True})
+        app_link = flash_food.item_link(item, flashfood_item_link)
+        if app_link:
+            actions.append({'action': 'view', 'label': '🏪 Open in FlashFood', 'url': app_link, 'clear': True})
         notifier.notify(item['store'], message, image_url=item['image_url'],
                         tags=['shopping_cart'], priority=priority, actions=actions)
 
