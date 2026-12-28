@@ -25,7 +25,7 @@ Set these in `.env` (see `.env.example`):
 |---|---|---|
 | `FLASHFOOD_API_KEY` | yes | FlashFood shopper API key |
 | `FLASHFOOD_APP_INFO`, `FLASHFOOD_USER_AGENT` | no | Override the app version the client identifies as |
-| `FLASHFOOD_ITEM_LINK` | no | Link that opens one item in the FlashFood app, as a template using `{item_id}` and `{store_id}`. When set, alerts get a **🛒 Add to cart** button. FlashFood publishes no format for this, so it's unset by default. |
+| `FLASHFOOD_ITEM_LINK` | no | What the **🏪 Open in FlashFood** button on alerts opens, as a template using `{item_id}` and `{store_id}`. Default `flashfoodapp://stores?id={store_id}`, the item's store page in the app: the app has no link to a single item. `off` removes the button. |
 | `FLASHFOOD_STORE_IDS` | no | Comma-separated store ids to alert on. Unset: every store within range of the location in `main.py`. Ids not found within range are logged as warnings. |
 | `NTFY_TOPIC` | yes | ntfy topic to publish alerts to. Everyone subscribed to it in the ntfy app gets every alert. On the public ntfy.sh server anyone who knows the name can read it, so use a long random name. |
 | `NTFY_URL` | no | ntfy server (default `https://ntfy.sh`) |
